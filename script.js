@@ -15,12 +15,9 @@ function addMessage(who, text) {
   chatEl.scrollTop = chatEl.scrollHeight;
 }
 
-// ID de session simple (peut être stocké dans localStorage)
-let sessionId = localStorage.getItem('sessionId');
-if (!sessionId) {
-  sessionId = 's' + Math.random().toString(36).slice(2,10);
-  localStorage.setItem('sessionId', sessionId);
-}
+// Générer un nouvel ID de session à chaque chargement de page
+let sessionId = 's' + Math.random().toString(36).slice(2,10);
+localStorage.setItem('sessionId', sessionId);
 
 // Envoi d'un message au backend /chat
 async function sendToChatBackend(text) {
@@ -73,4 +70,4 @@ inputEl.addEventListener('keydown', (e) => {
 });
 
 // message d'accueil
-addMessage('bot', "Bonjour — décrivez brièvement votre symptôme (ex: 'J'ai une douleur au sein').");
+addMessage('bot', "Bonjour ! Tapez 'start' ou n'importe quoi pour commencer l'évaluation de risque.");
