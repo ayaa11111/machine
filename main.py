@@ -74,54 +74,112 @@ def chat(data: ChatRequest):
     message = data.message.lower().strip()
     
     if session_id not in sessions:
-        sessions[session_id] = {"step": 0, "age": None, "mass_present": None, "mean_radius": None}
+        sessions[session_id] = {
+            "step": 0,
+            "age": None,
+            "hereditary": None,
+            "mass_present": None,
+            "pain": None,
+            "nipple_discharge": None,
+            "skin_changes": None,
+            "mean_radius": 15.0
+        }
     
     session = sessions[session_id]
     step = session["step"]
     
     if step == 0:
         session["step"] = 1
-        return ChatResponse(reply="Quel est votre âge ?")
+        return ChatResponse(reply="Bonjour ! Je vais vous poser quelques questions pour évaluer votre risque. Quel est votre âge ?")
     
     elif step == 1:
         try:
             age = int(''.join(filter(str.isdigit, message)))
             session["age"] = age
             session["step"] = 2
-            return ChatResponse(reply="Avez-vous remarqué une masse ou une boule au niveau du sein ? (oui/non)")
+            return ChatResponse(reply="Avez-vous des antécédents familiaux de cancer du sein (mère, sœur, grand-mère) ? (oui/non)")
         except:
             return ChatResponse(reply="Je n'ai pas compris. Pouvez-vous indiquer votre âge en chiffres ?")
     
     elif step == 2:
+        if "oui" in message:
+            session["hereditary"] = 1
+        elif "non" in message:
+            session["hereditary"] = 0
+        else:
+            return ChatResponse(reply="Répondez par 'oui' ou 'non' svp.")
+        session["step"] = 3
+        return ChatResponse(reply="Avez-vous remarqué une masse, une boule ou un épaississement au niveau du sein ? (oui/non)")
+    
+    elif step == 3:
         if "oui" in message:
             session["mass_present"] = 1
         elif "non" in message:
             session["mass_present"] = 0
         else:
             return ChatResponse(reply="Répondez par 'oui' ou 'non' svp.")
-        session["step"] = 3
-        return ChatResponse(reply="Quelle est la taille moyenne du rayon de la masse (en mm) ? Si vous ne savez pas, indiquez une estimation entre 10 et 30.")
+        session["step"] = 4
+        return ChatResponse(reply="Ressentez-vous une douleur au niveau du sein ? (oui/non)")
     
-    elif step == 3:
-        try:
-            radius = float(''.join(c for c in message if c.isdigit() or c == '.'))
-            session["mean_radius"] = radius
-            session["step"] = 0
-            
-            payload = {
-                "age": session["age"],
-                "mass_present": session["mass_present"],
-                "mean_radius": session["mean_radius"]
-            }
-            
-            sessions[session_id] = {"step": 0, "age": None, "mass_present": None, "mean_radius": None}
-            
-            return ChatResponse(
-                reply="Merci pour ces informations. Je calcule votre risque...",
-                ask_for_predict=True,
-                predict_payload=payload
-            )
-        except:
-            return ChatResponse(reply="Je n'ai pas compris. Indiquez un nombre (ex: 15 ou 20.5).")
+    elif step == 4:
+        if "oui" in message:
+            session["pain"] = 1
+        elif "non" in message:
+            session["pain"] = 0
+        else:
+            return ChatResponse(reply="Répondez par 'oui' ou 'non' svp.")
+        session["step"] = 5
+        return ChatResponse(reply="Avez-vous remarqué un écoulement au niveau du mamelon ? (oui/non)")
     
-    return ChatResponse(reply="Tapez 'start' pour recommencer.")
+    elif step == 5:
+        if "oui" in message:
+            session["nipple_discharge"] = 1
+        elif "non" in message:
+            session["nipple_discharge"] = 0
+        else:
+            return ChatResponse(reply="Répondez par 'oui' ou 'non' svp.")
+        session["step"] = 6
+        return ChatResponse(reply="Avez-vous observé des changements de la peau du sein (rougeur, peau d'orange, rétraction) ? (oui/non)")
+    
+    elif step == 6:
+        if "oui" in message:
+            session["skin_changes"] = 1
+        elif "non" in message:
+            session["skin_changes"] = 0
+        else:
+            return ChatResponse(reply="Répondez par 'oui' ou 'non' svp.")
+        
+        risk_score = 10.0
+        if session["age"] and session["age"] > 50:
+            risk_score += 5
+        if session["hereditary"] == 1:
+            risk_score += 8
+        if session["mass_present"] == 1:
+            risk_score += 7
+        if session["pain"] == 1:
+            risk_score += 2
+        if session["nipple_discharge"] == 1:
+            risk_score += 5
+        if session["skin_changes"] == 1:
+            risk_score += 6
+        
+        session["mean_radius"] = risk_score
+        
+        payload = {
+            "age": session["age"],
+            "mass_present": session["mass_present"] or 0,
+            "mean_radius": session["mean_radius"]
+        }
+        
+        sessions[session_id] = {
+            "step": 0, "age": None, "hereditary": None, "mass_present": None,
+            "pain": None, "nipple_discharge": None, "skin_changes": None, "mean_radius": 15.0
+        }
+        
+        return ChatResponse(
+            reply="Merci pour vos réponses. Je calcule maintenant votre niveau de risque...",
+            ask_for_predict=True,
+            predict_payload=payload
+        )
+    
+    return ChatResponse(reply="Tapez n'importe quoi pour commencer l'évaluation.")
