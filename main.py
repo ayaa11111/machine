@@ -1,4 +1,6 @@
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 import joblib
 import numpy as np
@@ -26,7 +28,12 @@ class PredictResponse(BaseModel):
 
 @app.get("/")
 def home():
-    return {"message": "API en ligne !"}
+    return FileResponse("INDEX.HTML")
+
+
+@app.get("/script.js")
+def script():
+    return FileResponse("script.js", media_type="application/javascript")
 
 
 @app.post("/predict", response_model=PredictResponse)

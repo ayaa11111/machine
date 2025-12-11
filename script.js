@@ -1,6 +1,6 @@
 // script.js
 // URL de ton backend (Replit ou local). Remplace par ton URL Replit si besoin.
-const BASE_URL = "https://ton-repl-name.repl.co"; // <-- remplace par ton URL Replit ou http://localhost:8000
+const BASE_URL = ""; // Uses same origin
 
 const chatEl = document.getElementById('chat');
 const inputEl = document.getElementById('userInput');
