@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <title>Assistant d'orientation - MVP</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width:800px; margin:20px auto; }
+    .chat { border:1px solid #ddd; padding:10px; height:360px; overflow:auto; background:#fafafa; }
+    .user { color:#0b6; margin:6px 0; }
+    .bot { color:#036; margin:6px 0; }
+    .input-row { margin-top:10px; display:flex; gap:8px; }
+    input[type="text"] { flex:1; padding:8px; }
+    button { padding:8px 12px; }
+    .small { font-size:0.9em; color:#666; margin-top:8px; }
+  </style>
+</head>
+<body>
+  <h2>Assistant d’orientation (MVP)</h2>
+  <div class="chat" id="chat"></div>
+
+  <div class="input-row">
+    <input id="userInput" type="text" placeholder="Décrivez vos symptômes ou écrivez 'start' pour commencer..." />
+    <button id="sendBtn">Envoyer</button>
+  </div>
+
+  <div class="small">Disclaimer : ceci n'est pas un diagnostic médical. En cas d'urgence, appelez les services compétents.</div>
+
+  <script src="script.js"></script>
+</body>
+</html>

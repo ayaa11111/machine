@@ -6,7 +6,7 @@ import numpy as np
 app = FastAPI()
 
 # Charger modèle
-artifact = joblib.load("model (1).joblib")
+artifact = joblib.load("model(1).joblib")
 model = artifact["model"]
 scaler = artifact["scaler"]
 
