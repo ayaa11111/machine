@@ -53,19 +53,22 @@ def script():
 
 @app.post("/predict", response_model=PredictResponse)
 def predict(data: PredictRequest):
-    # vecteur simplifié pour la démonstration
-    x = np.zeros(model.n_features_in_)
-    x[0] = data.mean_radius
+    risk_score = data.mean_radius
+    
+    max_score = 43.0
+    prob = min(risk_score / max_score, 1.0)
+    
+    if prob < 0.3:
+        label = "Low"
+        advice = "Risque faible. Continuez à surveiller et consultez si vous remarquez des changements."
+    elif prob < 0.6:
+        label = "Medium"
+        advice = "Risque modéré. Il serait prudent de consulter un médecin pour un examen."
+    else:
+        label = "High"
+        advice = "Risque élevé. Consultez un médecin rapidement pour un examen approfondi."
 
-    x_scaled = scaler.transform([x])
-    prob = float(model.predict_proba(x_scaled)[0][1])
-    label = "High" if prob > 0.5 else "Low"
-
-    advice = ("Risque élevé, consultez un médecin rapidement."
-              if label == "High" else
-              "Risque faible, surveillez et consultez si ça évolue.")
-
-    return {"probability": prob, "label": label, "advice": advice}
+    return {"probability": round(prob, 3), "label": label, "advice": advice}
 
 
 @app.post("/chat", response_model=ChatResponse)
