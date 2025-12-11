@@ -1,188 +1,94 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, HTTPException, Form
+from fastapi.responses import HTMLResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
-from pydantic import BaseModel
-from typing import Optional, Dict, Any
-import joblib
-import numpy as np
+from fastapi.templating import Jinja2Templates
+from passlib.context import CryptContext
+from jose import jwt
+from fpdf import FPDF
+
+
+import os
+from datetime import datetime
+
+SECRET_KEY = "TON_SECRET_KEY"
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 app = FastAPI()
+app.mount("/static", StaticFiles(directory="static"), name="static")
+templates = Jinja2Templates(directory="templates")
 
-# Charger modèle
-artifact = joblib.load("model (1).joblib")
-model = artifact["model"]
-scaler = artifact["scaler"]
+# --- Base données simulée ---
+users_db = {}  # email -> {nom, password_hash}
+messages_db = []  # liste des messages {user_email, role, message, timestamp}
 
-# Stockage des sessions en mémoire
-sessions: Dict[str, Dict[str, Any]] = {}
+# --- Auth utils ---
+def verify_password(plain, hashed):
+    return pwd_context.verify(plain, hashed)
 
+def get_password_hash(password):
+    return pwd_context.hash(password)
 
-# Schéma des données envoyées par le frontend
-class PredictRequest(BaseModel):
-    age: int
-    mass_present: int
-    mean_radius: float
+def create_token(email: str):
+    return jwt.encode({"sub": email}, SECRET_KEY)
 
+def decode_token(token: str):
+    try:
+        payload = jwt.decode(token, SECRET_KEY)
+        return payload.get("sub")
+    except:
+        return None
 
-class PredictResponse(BaseModel):
-    probability: float
-    label: str
-    advice: str
+def get_current_user(token: str = Form(...)):
+    email = decode_token(token)
+    if not email or email not in users_db:
+        raise HTTPException(401, "Token invalide")
+    return email
 
+# --- Routes ---
+@app.get("/", response_class=HTMLResponse)
+def index(request: Request):
+    return templates.TemplateResponse("index.html", {"request": request})
 
-class ChatRequest(BaseModel):
-    session_id: str
-    message: str
+@app.post("/register")
+def register(nom: str = Form(...), email: str = Form(...), password: str = Form(...)):
+    if email in users_db:
+        raise HTTPException(400, "Email déjà utilisé")
+    users_db[email] = {"nom": nom, "password_hash": get_password_hash(password)}
+    return {"msg": "Utilisateur créé"}
 
+@app.post("/login")
+def login(email: str = Form(...), password: str = Form(...)):
+    user = users_db.get(email)
+    if not user or not verify_password(password, user["password_hash"]):
+        raise HTTPException(401, "Email ou mot de passe incorrect")
+    token = create_token(email)
+    return {"access_token": token, "nom": user["nom"]}
 
-class ChatResponse(BaseModel):
-    reply: str
-    ask_for_predict: bool = False
-    predict_payload: Optional[Dict[str, Any]] = None
+@app.post("/chat")
+def chat(message: str = Form(...), token: str = Form(...)):
+    user_email = get_current_user(token)
+    # Stocker message utilisateur
+    messages_db.append({"user_email": user_email, "role": "user", "message": message, "timestamp": str(datetime.now())})
+    # Logique simple chatbot
+    response = f"Bot: Vous avez dit '{message}'"
+    messages_db.append({"user_email": user_email, "role": "bot", "message": response, "timestamp": str(datetime.now())})
+    return {"response": response}
 
+@app.get("/history")
+def history(token: str):
+    user_email = decode_token(token)
+    return [m for m in messages_db if m["user_email"] == user_email]
 
-@app.get("/")
-def home():
-    return FileResponse("INDEX.HTML")
+@app.get("/export_pdf")
+def export_pdf(token: str):
+    user_email = decode_token(token)
+    msgs = [m for m in messages_db if m["user_email"] == user_email]
 
-
-@app.get("/script.js")
-def script():
-    return FileResponse("script.js", media_type="application/javascript")
-
-
-@app.post("/predict", response_model=PredictResponse)
-def predict(data: PredictRequest):
-    risk_score = data.mean_radius
-    
-    max_score = 43.0
-    prob = min(risk_score / max_score, 1.0)
-    
-    if prob < 0.3:
-        label = "Low"
-        advice = "Risque faible. Continuez à surveiller et consultez si vous remarquez des changements."
-    elif prob < 0.6:
-        label = "Medium"
-        advice = "Risque modéré. Il serait prudent de consulter un médecin pour un examen."
-    else:
-        label = "High"
-        advice = "Risque élevé. Consultez un médecin rapidement pour un examen approfondi."
-
-    return {"probability": round(prob, 3), "label": label, "advice": advice}
-
-
-@app.post("/chat", response_model=ChatResponse)
-def chat(data: ChatRequest):
-    session_id = data.session_id
-    message = data.message.lower().strip()
-    
-    if session_id not in sessions:
-        sessions[session_id] = {
-            "step": 0,
-            "age": None,
-            "hereditary": None,
-            "mass_present": None,
-            "pain": None,
-            "nipple_discharge": None,
-            "skin_changes": None,
-            "mean_radius": 15.0
-        }
-    
-    session = sessions[session_id]
-    step = session["step"]
-    
-    if step == 0:
-        session["step"] = 1
-        return ChatResponse(reply="Bonjour ! Je vais vous poser quelques questions pour évaluer votre risque. Quel est votre âge ?")
-    
-    elif step == 1:
-        try:
-            age = int(''.join(filter(str.isdigit, message)))
-            session["age"] = age
-            session["step"] = 2
-            return ChatResponse(reply="Avez-vous des antécédents familiaux de cancer du sein (mère, sœur, grand-mère) ? (oui/non)")
-        except:
-            return ChatResponse(reply="Je n'ai pas compris. Pouvez-vous indiquer votre âge en chiffres ?")
-    
-    elif step == 2:
-        if "oui" in message:
-            session["hereditary"] = 1
-        elif "non" in message:
-            session["hereditary"] = 0
-        else:
-            return ChatResponse(reply="Répondez par 'oui' ou 'non' svp.")
-        session["step"] = 3
-        return ChatResponse(reply="Avez-vous remarqué une masse, une boule ou un épaississement au niveau du sein ? (oui/non)")
-    
-    elif step == 3:
-        if "oui" in message:
-            session["mass_present"] = 1
-        elif "non" in message:
-            session["mass_present"] = 0
-        else:
-            return ChatResponse(reply="Répondez par 'oui' ou 'non' svp.")
-        session["step"] = 4
-        return ChatResponse(reply="Ressentez-vous une douleur au niveau du sein ? (oui/non)")
-    
-    elif step == 4:
-        if "oui" in message:
-            session["pain"] = 1
-        elif "non" in message:
-            session["pain"] = 0
-        else:
-            return ChatResponse(reply="Répondez par 'oui' ou 'non' svp.")
-        session["step"] = 5
-        return ChatResponse(reply="Avez-vous remarqué un écoulement au niveau du mamelon ? (oui/non)")
-    
-    elif step == 5:
-        if "oui" in message:
-            session["nipple_discharge"] = 1
-        elif "non" in message:
-            session["nipple_discharge"] = 0
-        else:
-            return ChatResponse(reply="Répondez par 'oui' ou 'non' svp.")
-        session["step"] = 6
-        return ChatResponse(reply="Avez-vous observé des changements de la peau du sein (rougeur, peau d'orange, rétraction) ? (oui/non)")
-    
-    elif step == 6:
-        if "oui" in message:
-            session["skin_changes"] = 1
-        elif "non" in message:
-            session["skin_changes"] = 0
-        else:
-            return ChatResponse(reply="Répondez par 'oui' ou 'non' svp.")
-        
-        risk_score = 10.0
-        if session["age"] and session["age"] > 50:
-            risk_score += 5
-        if session["hereditary"] == 1:
-            risk_score += 8
-        if session["mass_present"] == 1:
-            risk_score += 7
-        if session["pain"] == 1:
-            risk_score += 2
-        if session["nipple_discharge"] == 1:
-            risk_score += 5
-        if session["skin_changes"] == 1:
-            risk_score += 6
-        
-        session["mean_radius"] = risk_score
-        
-        payload = {
-            "age": session["age"],
-            "mass_present": session["mass_present"] or 0,
-            "mean_radius": session["mean_radius"]
-        }
-        
-        sessions[session_id] = {
-            "step": 0, "age": None, "hereditary": None, "mass_present": None,
-            "pain": None, "nipple_discharge": None, "skin_changes": None, "mean_radius": 15.0
-        }
-        
-        return ChatResponse(
-            reply="Merci pour vos réponses. Je calcule maintenant votre niveau de risque...",
-            ask_for_predict=True,
-            predict_payload=payload
-        )
-    
-    return ChatResponse(reply="Tapez n'importe quoi pour commencer l'évaluation.")
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Arial", size=12)
+    for m in msgs:
+        pdf.multi_cell(0, 10, f"{m['role'].capitalize()}: {m['message']} ({m['timestamp']})")
+    filename = "discussion.pdf"
+    pdf.output(filename)
+    return FileResponse(filename, media_type="application/pdf", filename=filename)

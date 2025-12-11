@@ -1,30 +1,91 @@
-<!doctype html>
-<html lang="fr">
+<!DOCTYPE html>
+<html>
 <head>
-  <meta charset="utf-8" />
-  <title>Assistant d'orientation - MVP</title>
-  <style>
-    body { font-family: Arial, sans-serif; max-width:800px; margin:20px auto; }
-    .chat { border:1px solid #ddd; padding:10px; height:360px; overflow:auto; background:#fafafa; }
-    .user { color:#0b6; margin:6px 0; }
-    .bot { color:#036; margin:6px 0; }
-    .input-row { margin-top:10px; display:flex; gap:8px; }
-    input[type="text"] { flex:1; padding:8px; }
-    button { padding:8px 12px; }
-    .small { font-size:0.9em; color:#666; margin-top:8px; }
-  </style>
+    <title>Chatbot Patient</title>
+    <style>
+        body { font-family: Arial; }
+        #chat { border: 1px solid #ccc; height: 300px; overflow-y: scroll; padding: 10px; }
+        #message { width: 80%; }
+    </style>
 </head>
 <body>
-  <h2>Assistant d’orientation (MVP)</h2>
-  <div class="chat" id="chat"></div>
+<h2>Chat Patient</h2>
 
-  <div class="input-row">
-    <input id="userInput" type="text" placeholder="Décrivez vos symptômes ou écrivez 'start' pour commencer..." />
+<div>
+    <h3>Inscription</h3>
+    <form id="registerForm">
+        Nom: <input type="text" id="regNom"><br>
+        Email: <input type="email" id="regEmail"><br>
+        Mot de passe: <input type="password" id="regPassword"><br>
+        <button type="submit">S'inscrire</button>
+    </form>
+</div>
+
+<div>
+    <h3>Login</h3>
+    <form id="loginForm">
+        Email: <input type="email" id="loginEmail"><br>
+        Mot de passe: <input type="password" id="loginPassword"><br>
+        <button type="submit">Se connecter</button>
+    </form>
+</div>
+
+<div id="chatContainer" style="display:none;">
+    <h3>Chat</h3>
+    <div id="chat"></div>
+    <input type="text" id="message">
     <button id="sendBtn">Envoyer</button>
-  </div>
+    <button id="exportBtn">Exporter PDF</button>
+</div>
 
-  <div class="small">Disclaimer : ceci n'est pas un diagnostic médical. En cas d'urgence, appelez les services compétents.</div>
+<script>
+let token = "";
 
-  <script src="script.js"></script>
+document.getElementById("registerForm").onsubmit = async e => {
+    e.preventDefault();
+    const res = await fetch("/register", {
+        method: "POST",
+        body: new URLSearchParams({
+            nom: document.getElementById("regNom").value,
+            email: document.getElementById("regEmail").value,
+            password: document.getElementById("regPassword").value
+        })
+    });
+    alert((await res.json()).msg);
+};
+
+document.getElementById("loginForm").onsubmit = async e => {
+    e.preventDefault();
+    const res = await fetch("/login", {
+        method: "POST",
+        body: new URLSearchParams({
+            email: document.getElementById("loginEmail").value,
+            password: document.getElementById("loginPassword").value
+        })
+    });
+    const data = await res.json();
+    token = data.access_token;
+    alert("Bienvenue " + data.nom);
+    document.getElementById("chatContainer").style.display = "block";
+};
+
+document.getElementById("sendBtn").onclick = async () => {
+    const msg = document.getElementById("message").value;
+    if(!msg) return;
+    const res = await fetch("/chat", {
+        method: "POST",
+        body: new URLSearchParams({ message: msg, token: token })
+    });
+    const data = await res.json();
+    const chatDiv = document.getElementById("chat");
+    chatDiv.innerHTML += "<b>Vous:</b> " + msg + "<br>";
+    chatDiv.innerHTML += "<b>Bot:</b> " + data.response + "<br>";
+    document.getElementById("message").value = "";
+};
+
+document.getElementById("exportBtn").onclick = () => {
+    window.open("/export_pdf?token=" + token, "_blank");
+};
+</script>
 </body>
 </html>
