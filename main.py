@@ -12,6 +12,12 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 app = FastAPI()
 
+
+@app.get("/")
+def root():
+    return {"msg": "Backend OK"}
+
+
 # --- Base données simulée ---
 users_db = {}  # email -> {nom, password_hash}
 messages_db = []  # liste des messages {user_email, role, message, timestamp}
