@@ -1,49 +1,54 @@
 <!DOCTYPE html>
-<html>
+<html lang="fr">
 <head>
+    <meta charset="UTF-8">
     <title>Chatbot Patient</title>
     <style>
-        body { font-family: Arial; }
-        #chat { border: 1px solid #ccc; height: 300px; overflow-y: scroll; padding: 10px; }
-        #message { width: 80%; }
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        #chat { border: 1px solid #ccc; height: 300px; overflow-y: scroll; padding: 10px; margin-bottom: 10px; }
+        #message { width: 70%; padding: 5px; }
+        button { padding: 5px 10px; margin-top: 5px; }
+        form { margin-bottom: 20px; }
     </style>
 </head>
 <body>
-<h2>Chat Patient</h2>
+<h1>Chatbot Patient</h1>
 
 <div>
-    <h3>Inscription</h3>
+    <h2>Inscription</h2>
     <form id="registerForm">
-        Nom: <input type="text" id="regNom"><br>
-        Email: <input type="email" id="regEmail"><br>
-        Mot de passe: <input type="password" id="regPassword"><br>
+        Nom: <input type="text" id="regNom" required><br>
+        Email: <input type="email" id="regEmail" required><br>
+        Mot de passe: <input type="password" id="regPassword" required><br>
         <button type="submit">S'inscrire</button>
     </form>
 </div>
 
 <div>
-    <h3>Login</h3>
+    <h2>Login</h2>
     <form id="loginForm">
-        Email: <input type="email" id="loginEmail"><br>
-        Mot de passe: <input type="password" id="loginPassword"><br>
+        Email: <input type="email" id="loginEmail" required><br>
+        Mot de passe: <input type="password" id="loginPassword" required><br>
         <button type="submit">Se connecter</button>
     </form>
 </div>
 
 <div id="chatContainer" style="display:none;">
-    <h3>Chat</h3>
+    <h2>Chat</h2>
     <div id="chat"></div>
-    <input type="text" id="message">
+    <input type="text" id="message" placeholder="Écrire un message...">
     <button id="sendBtn">Envoyer</button>
     <button id="exportBtn">Exporter PDF</button>
 </div>
 
 <script>
+const BASE_URL = "https://tonbackend.aya.repl.co"; // <-- MET L'URL DE TON BACKEND REPLIT ICI
 let token = "";
 
+// --- Inscription ---
 document.getElementById("registerForm").onsubmit = async e => {
     e.preventDefault();
-    const res = await fetch("/register", {
+    const res = await fetch(BASE_URL + "/register", {
         method: "POST",
         body: new URLSearchParams({
             nom: document.getElementById("regNom").value,
@@ -51,12 +56,14 @@ document.getElementById("registerForm").onsubmit = async e => {
             password: document.getElementById("regPassword").value
         })
     });
-    alert((await res.json()).msg);
+    const data = await res.json();
+    alert(data.msg);
 };
 
+// --- Login ---
 document.getElementById("loginForm").onsubmit = async e => {
     e.preventDefault();
-    const res = await fetch("/login", {
+    const res = await fetch(BASE_URL + "/login", {
         method: "POST",
         body: new URLSearchParams({
             email: document.getElementById("loginEmail").value,
@@ -64,15 +71,21 @@ document.getElementById("loginForm").onsubmit = async e => {
         })
     });
     const data = await res.json();
-    token = data.access_token;
-    alert("Bienvenue " + data.nom);
-    document.getElementById("chatContainer").style.display = "block";
+    if (data.access_token) {
+        token = data.access_token;
+        alert("Bienvenue " + data.nom);
+        document.getElementById("chatContainer").style.display = "block";
+        loadHistory();
+    } else {
+        alert("Login échoué");
+    }
 };
 
+// --- Envoyer un message ---
 document.getElementById("sendBtn").onclick = async () => {
     const msg = document.getElementById("message").value;
-    if(!msg) return;
-    const res = await fetch("/chat", {
+    if (!msg) return;
+    const res = await fetch(BASE_URL + "/chat", {
         method: "POST",
         body: new URLSearchParams({ message: msg, token: token })
     });
@@ -81,10 +94,24 @@ document.getElementById("sendBtn").onclick = async () => {
     chatDiv.innerHTML += "<b>Vous:</b> " + msg + "<br>";
     chatDiv.innerHTML += "<b>Bot:</b> " + data.response + "<br>";
     document.getElementById("message").value = "";
+    chatDiv.scrollTop = chatDiv.scrollHeight;
 };
 
+// --- Historique ---
+async function loadHistory() {
+    const res = await fetch(BASE_URL + "/history?token=" + token);
+    const msgs = await res.json();
+    const chatDiv = document.getElementById("chat");
+    chatDiv.innerHTML = "";
+    msgs.forEach(m => {
+        chatDiv.innerHTML += `<b>${m.role.charAt(0).toUpperCase() + m.role.slice(1)}:</b> ${m.message}<br>`;
+    });
+    chatDiv.scrollTop = chatDiv.scrollHeight;
+}
+
+// --- Export PDF ---
 document.getElementById("exportBtn").onclick = () => {
-    window.open("/export_pdf?token=" + token, "_blank");
+    window.open(BASE_URL + "/export_pdf?token=" + token, "_blank");
 };
 </script>
 </body>

@@ -4,6 +4,7 @@ version = "0.1.0"
 description = ""
 authors = ["Your Name <you@example.com>"]
 requires-python = ">=3.11"
+
 dependencies = [
     "fastapi",
     "uvicorn",
@@ -12,14 +13,11 @@ dependencies = [
     "xgboost",
     "numpy>=2.3.5",
     "pydantic>=2.12.5",
+    "python-multipart",
+    "passlib[bcrypt]",
+    "python-jose",
+    "fpdf",
+    "jinja2"
 ]
-[tool.poetry.dependencies]
-python = ">=3.10,<4.0"
-fastapi = "^0.110.0"
-uvicorn = "^0.29.0"
-python-multipart = "^0.0.9"
-passlib = {extras = ["bcrypt"], version = "^1.7.4"}
-python-jose = "^3.3.0"
-fpdf = "^1.7.2"
-jinja2 = "^3.1.2"
+
 
